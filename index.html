@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart CBT Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-wrapper">
+    <!-- View Navigation Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-student" onclick="switchView('student')">Student Exam Portal</button>
+      <button class="tab-btn" id="tab-admin" onclick="requestAdminAccess()">Admin Questions Editor 🔒</button>
+    </div>
+
+    <!-- STUDENT VIEW -->
+    <main id="student-view" class="view-panel active">
+      
+      <!-- 1. AUTHENTICATION / LOGIN SCREEN -->
+      <div id="login-screen" class="card login-card">
+        <h2>Candidate Authentication</h2>
+        <p class="subtitle">Enter your details provided at the exam center entrance.</p>
+        
+        <form onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label for="matric-input">Matriculation / Candidate Number</label>
+            <input type="text" id="matric-input" placeholder="e.g. 2024/001" required>
+          </div>
+          <div class="form-group">
+            <label for="pin-input">Unique Entrance Access PIN</label>
+            <input type="password" id="pin-input" placeholder="Enter Access PIN" required>
+          </div>
+          <div id="login-error" class="error-msg hidden">Invalid Matric Number or Access PIN! Please check with exam invigilator.</div>
+          <button type="submit" class="btn-primary btn-full">Authenticate & Proceed</button>
+        </form>
+
+        <div class="demo-credentials-box">
+          <small>🔑 <strong>Demo Access Pins:</strong><br>
+          Matric: <code>2024/001</code> | PIN: <code>EXAM101</code><br>
+          Matric: <code>2024/002</code> | PIN: <code>EXAM202</code></small>
+        </div>
+      </div>
+
+      <!-- 2. WELCOME / INSTRUCTIONS SCREEN -->
+      <div id="welcome-screen" class="card hidden">
+        <h2>Unified Multi-Subject CBT Examination</h2>
+        <p>Candidate: <strong id="candidate-display">---</strong></p>
+        <div class="instructions">
+          <h4>Examination Instructions:</h4>
+          <ul>
+            <li><strong>Duration:</strong> Exactly 20 Minutes (auto-submits at 00:00).</li>
+            <li><strong>Subjects:</strong> Mathematics (MTH), English (ENG), Physics (PHY), Chemistry (CHM).</li>
+            <li><strong>Calculators:</strong> A built-in calculator will automatically open for Mathematics & Physics questions.</li>
+            <li><strong>Flagging:</strong> Click 🚩 <em>Flag Question</em> if you notice any error in a question.</li>
+          </ul>
+        </div>
+        <button onclick="startExam()" class="btn-primary">Start Examination Now</button>
+      </div>
+
+      <!-- 3. EXAM WORKSPACE -->
+      <div id="exam-workspace" class="hidden">
+        <div class="exam-grid">
+          <div class="exam-main card">
+            <div class="exam-header">
+              <div class="badge-group">
+                <span id="subject-badge" class="subject-badge">MTH</span>
+                <span id="question-number-badge">Question 1 of 25</span>
+              </div>
+              <div class="timer" id="exam-timer">Time Left: 20:00</div>
+            </div>
+            
+            <div class="progress-bar-container">
+              <div class="progress-bar" id="exam-progress"></div>
+            </div>
+
+            <!-- Question Display -->
+            <div class="question-container">
+              <p id="student-question-text" class="question-text">Loading question...</p>
+              <div id="student-image-container" class="image-wrapper hidden">
+                <img id="student-question-image" src="" alt="Exam Diagram">
+              </div>
+            </div>
+
+            <!-- Options Form -->
+            <form id="options-form">
+              <div class="options-grid" id="options-container"></div>
+            </form>
+
+            <div class="navigation-controls">
+              <button onclick="prevQuestion()" id="prev-btn" class="btn-secondary">Back</button>
+              <button onclick="skipQuestion()" id="skip-btn" class="btn-secondary">Skip</button>
+              <button onclick="openFlagModal()" type="button" class="btn-warning">🚩 Flag Question</button>
+              <button onclick="toggleCalculator()" type="button" class="btn-secondary">🧮 Calculator</button>
+              <button onclick="nextQuestion()" id="next-btn" class="btn-primary">Next</button>
+              <button type="button" onclick="triggerSubmitExam()" id="submit-exam-btn" class="btn-danger hidden">Submit Exam</button>
+            </div>
+          </div>
+
+          <!-- Navigator Sidebar -->
+          <aside class="exam-sidebar card">
+            <h3>Question Map</h3>
+            <div class="grid-map" id="questions-grid-map"></div>
+            <div class="map-legend">
+              <span class="legend-item"><span class="dot active"></span> Current</span>
+              <span class="legend-item"><span class="dot answered"></span> Answered</span>
+              <span class="legend-item"><span class="dot flagged"></span> Flagged</span>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 4. RESULTS SCREEN -->
+      <div id="results-screen" class="card hidden">
+        <h2>Assessment Completed!</h2>
+        <div class="score-display">
+          <span class="score-number" id="final-score">0 / 25</span>
+          <p id="performance-feedback">Analyzing results...</p>
+        </div>
+        <button onclick="restartExam()" class="btn-primary">Return to Login</button>
+      </div>
+    </main>
+
+    <!-- ADMIN VIEW -->
+    <section id="admin-view" class="view-panel">
+      <div class="card">
+        <div class="admin-top-bar">
+          <h2>Exam Database & Questions Editor</h2>
+          <button onclick="lockAdmin()" class="btn-danger">🔒 Lock Admin Panel</button>
+        </div>
+        <p>Edit custom questions, subject tags, and diagram uploads.</p>
+        
+        <div class="admin-grid">
+          <div class="admin-list-container">
+            <h3>Questions (25 Total)</h3>
+            <div class="question-admin-list" id="admin-questions-list"></div>
+          </div>
+
+          <div class="admin-edit-container">
+            <h3>Edit Selected Question</h3>
+            <form id="edit-question-form" onsubmit="saveEditedQuestion(event)">
+              <input type="hidden" id="edit-index">
+
+              <div class="form-group">
+                <label for="edit-subject">Subject Category</label>
+                <select id="edit-subject" required>
+                  <option value="MTH">Mathematics (MTH)</option>
+                  <option value="ENG">English Language (ENG)</option>
+                  <option value="PHY">Physics (PHY)</option>
+                  <option value="CHM">Chemistry (CHM)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="edit-text">Question Text</label>
+                <textarea id="edit-text" rows="3" required></textarea>
+              </div>
+
+              <div class="form-group">
+                <label>Question Diagram (Optional Image)</label>
+                <div class="image-upload-area">
+                  <input type="file" id="edit-image-file" accept="image/*" onchange="handleImageUpload(event)">
+                  <div id="edit-image-preview-container" class="hidden">
+                    <img id="edit-image-preview" src="" alt="Preview">
+                    <button type="button" onclick="removeCurrentImage()" class="btn-text-danger">Delete Image</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Options</label>
+                <div class="option-edit-row"><span class="option-label">A</span><input type="text" id="edit-opt-0" required></div>
+                <div class="option-edit-row"><span class="option-label">B</span><input type="text" id="edit-opt-1" required></div>
+                <div class="option-edit-row"><span class="option-label">C</span><input type="text" id="edit-opt-2" required></div>
+                <div class="option-edit-row"><span class="option-label">D</span><input type="text" id="edit-opt-3" required></div>
+              </div>
+
+              <div class="form-group">
+                <label for="edit-correct">Correct Option</label>
+                <select id="edit-correct" required>
+                  <option value="0">Option A</option>
+                  <option value="1">Option B</option>
+                  <option value="2">Option C</option>
+                  <option value="3">Option D</option>
+                </select>
+              </div>
+
+              <button type="submit" class="btn-success">Save Question Changes</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ADMIN AUTHENTICATION MODAL -->
+  <div id="admin-auth-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3>🔒 Admin Access Required</h3>
+      <p>Enter the Administrator Passcode to access the Questions Editor:</p>
+      <input type="password" id="admin-passcode-input" placeholder="Enter Admin Password" style="margin-bottom: 10px;">
+      <div id="admin-auth-error" class="error-msg hidden">Incorrect Admin Passcode! Access Denied.</div>
+      <div class="modal-actions">
+        <button onclick="closeAdminAuthModal()" class="btn-secondary">Cancel</button>
+        <button onclick="verifyAdminPasscode()" class="btn-primary">Unlock Editor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MINI CALCULATOR POPUP -->
+  <div id="calculator-modal" class="calc-popup hidden">
+    <div class="calc-header">
+      <span>🧮 Scientific / Basic Calculator</span>
+      <button onclick="toggleCalculator()" class="calc-close">&times;</button>
+    </div>
+    <div class="calc-body">
+      <input type="text" id="calc-display" readonly value="0">
+      <div class="calc-buttons">
+        <button onclick="calcClear()" class="btn-calc-action">C</button>
+        <button onclick="calcBack()" class="btn-calc-action">⌫</button>
+        <button onclick="calcInput('/')" class="btn-calc-op">÷</button>
+        <button onclick="calcInput('*')" class="btn-calc-op">×</button>
+        <button onclick="calcInput('7')">7</button>
+        <button onclick="calcInput('8')">8</button>
+        <button onclick="calcInput('9')">9</button>
+        <button onclick="calcInput('-')" class="btn-calc-op">-</button>
+        <button onclick="calcInput('4')">4</button>
+        <button onclick="calcInput('5')">5</button>
+        <button onclick="calcInput('6')">6</button>
+        <button onclick="calcInput('+')" class="btn-calc-op">+</button>
+        <button onclick="calcInput('1')">1</button>
+        <button onclick="calcInput('2')">2</button>
+        <button onclick="calcInput('3')">3</button>
+        <button onclick="calcEquals()" class="btn-calc-equals">=</button>
+        <button onclick="calcInput('0')" class="span-two">0</button>
+        <button onclick="calcInput('.')">.</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLAG QUESTION MODAL -->
+  <div id="flag-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3>🚩 Flag Question for Review</h3>
+      <p>Specify what is wrong with this question (e.g. wrong key, typographical error, missing image):</p>
+      <textarea id="flag-reason-text" rows="4" placeholder="Type reason here..."></textarea>
+      <div class="modal-actions">
+        <button onclick="closeFlagModal()" class="btn-secondary">Cancel</button>
+        <button onclick="submitQuestionFlag()" class="btn-danger">Submit Report</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
